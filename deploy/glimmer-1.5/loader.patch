@@ -1,0 +1,194 @@
+SPDX-License-Identifier: Apache-2.0
+Copyright contributors to the vLLM project
+
+Text and image changes from https://github.com/vllm-project/vllm/pull/75696
+through 0302f31b0f1dc0922c312011b6049f1d76074a9b, rebased on v0.35.0.
+The subsequent video changes require a newer multimodal processor.
+
+--- a/muse_glimmer.py
++++ b/muse_glimmer.py
+@@ -32,6 +32,7 @@
+ """
+
+ import math
++import re
+ from collections.abc import Iterable, Mapping, Sequence
+ from itertools import islice
+ from typing import Annotated, Literal
+@@ -350,6 +351,7 @@
+         self,
+         hidden_size: int,
+         num_heads: int,
++        quant_config: QuantizationConfig | None = None,
+         prefix: str = "",
+     ) -> None:
+         super().__init__()
+@@ -370,6 +372,7 @@
+             total_num_heads=num_heads,
+             total_num_kv_heads=num_heads,
+             bias=True,
++            quant_config=quant_config,
+             prefix=f"{prefix}.qkv_proj",
+             disable_tp=self.use_data_parallel,
+         )
+@@ -377,6 +380,7 @@
+             input_size=hidden_size,
+             output_size=hidden_size,
+             bias=True,
++            quant_config=quant_config,
+             prefix=f"{prefix}.o_proj",
+             disable_tp=self.use_data_parallel,
+         )
+@@ -432,13 +436,36 @@
+
+
+ class MuseGlimmerVisionMLP(nn.Module):
+-    def __init__(self, hidden_size: int, intermediate_size: int) -> None:
++    def __init__(
++        self,
++        hidden_size: int,
++        intermediate_size: int,
++        quant_config: QuantizationConfig | None = None,
++        prefix: str = "",
++        disable_tp: bool = False,
++    ) -> None:
+         super().__init__()
+-        self.c_fc = nn.Linear(hidden_size, intermediate_size, bias=True)
+-        self.c_proj = nn.Linear(intermediate_size, hidden_size, bias=True)
++        self.c_fc = ColumnParallelLinear(
++            hidden_size,
++            intermediate_size,
++            bias=True,
++            quant_config=quant_config,
++            prefix=f"{prefix}.c_fc",
++            disable_tp=disable_tp,
++        )
++        self.c_proj = RowParallelLinear(
++            intermediate_size,
++            hidden_size,
++            bias=True,
++            quant_config=quant_config,
++            prefix=f"{prefix}.c_proj",
++            disable_tp=disable_tp,
++        )
+
+     def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+-        return self.c_proj(F.gelu(self.c_fc(hidden_states)))
++        hidden_states, _ = self.c_fc(hidden_states)
++        hidden_states, _ = self.c_proj(F.gelu(hidden_states))
++        return hidden_states
+
+
+ class MuseGlimmerVisionBlock(nn.Module):
+@@ -447,6 +474,7 @@
+         hidden_size: int,
+         num_heads: int,
+         intermediate_size: int,
++        quant_config: QuantizationConfig | None = None,
+         prefix: str = "",
+     ) -> None:
+         super().__init__()
+@@ -454,10 +482,17 @@
+         self.attn = MuseGlimmerVisionAttention(
+             hidden_size,
+             num_heads,
++            quant_config=quant_config,
+             prefix=f"{prefix}.attn",
+         )
+         self.ln_2 = nn.LayerNorm(hidden_size)
+-        self.mlp = MuseGlimmerVisionMLP(hidden_size, intermediate_size)
++        self.mlp = MuseGlimmerVisionMLP(
++            hidden_size,
++            intermediate_size,
++            quant_config=quant_config,
++            prefix=f"{prefix}.mlp",
++            disable_tp=self.attn.use_data_parallel,
++        )
+
+     def forward(
+         self,
+@@ -483,7 +518,12 @@
+
+
+ class MuseGlimmerVisionEncoder(nn.Module):
+-    def __init__(self, config: MuseGlimmerConfig, prefix: str = "") -> None:
++    def __init__(
++        self,
++        config: MuseGlimmerConfig,
++        quant_config: QuantizationConfig | None = None,
++        prefix: str = "",
++    ) -> None:
+         super().__init__()
+         out_hidden_size = config.out_hidden_size
+         config = config.vision_config
+@@ -495,6 +535,7 @@
+         self.merge_size = config.merge_size
+         self.pos_emb_height = config.pos_emb_height
+         self.pos_emb_width = config.pos_emb_width
++        self.use_ij_pos_encoding = bool(getattr(config, "use_ij_pos_encoding", False))
+         self.head_dim = hidden_size // config.num_attention_heads
+         self.layer_types = list(config.layer_types)
+         if len(self.layer_types) != config.num_hidden_layers:
+@@ -515,6 +556,7 @@
+                     hidden_size,
+                     config.num_attention_heads,
+                     config.intermediate_size,
++                    quant_config=quant_config,
+                     prefix=f"{prefix}.transformer.{layer_idx}",
+                 )
+                 for layer_idx in range(config.num_hidden_layers)
+@@ -556,9 +598,10 @@
+     def _get_pos_emb_layout(
+         self, grid_height: int, grid_width: int
+     ) -> tuple[np.ndarray, np.ndarray]:
+-        # Matches the trainer reference, which samples the position grid with
+-        # `meshgrid(pos_h, pos_w, indexing="xy")`: height and width swap roles.
+-        grid_height, grid_width = grid_width, grid_height
++        # 1.0 samples the position grid with `meshgrid(pos_h, pos_w, indexing="xy")`
++        # (swapping height and width); 1.5+ (`use_ij_pos_encoding=True`) uses `indexing="ij"`.
++        if not self.use_ij_pos_encoding:
++            grid_height, grid_width = grid_width, grid_height
+         h_grid = (np.arange(grid_height, dtype=np.float32) + np.float32(0.5)) * (
+             np.float32(self.pos_emb_height / grid_height)
+         ) - np.float32(0.5)
+@@ -1063,6 +1106,8 @@
+         self.embed_tokens = VocabParallelEmbedding(
+             config.vocab_size,
+             config.hidden_size,
++            quant_config=quant_config,
++            prefix=maybe_prefix(prefix, "embed_tokens"),
+         )
+         # MuseGlimmer normalizes token embeddings with a weightless RMSNorm instead of
+         # Gemma's sqrt(hidden_size) multiplier.
+@@ -1174,6 +1219,11 @@
+     # rule so the latter's output is not re-captured by the former (regex rules
+     # apply as a single forward pass).
+     hf_to_vllm_mapper = WeightsMapper(
++        orig_to_new_regex={
++            re.compile(r"\.attn\.proj(?=\.|$)"): ".attn.o_proj",
++            re.compile(r"\.mlp\.fc1(?=\.|$)"): ".mlp.c_fc",
++            re.compile(r"\.mlp\.fc2(?=\.|$)"): ".mlp.c_proj",
++        },
+         orig_to_new_substr={
+             "model.vision_tower.patch_embedder.position_embedding_table.weight": (
+                 "model.vision_tower.positional_embedding_vlm"
+@@ -1181,10 +1231,8 @@
+             "model.vision_tower.layers.": "model.vision_tower.transformer.",
+             ".norm1.": ".ln_1.",
+             ".norm2.": ".ln_2.",
+-            ".attn.proj.": ".attn.o_proj.",
+-            ".mlp.fc1.": ".mlp.c_fc.",
+-            ".mlp.fc2.": ".mlp.c_proj.",
+             ".self_attn.gate_proj": ".self_attn.output_gate_proj",
++            ".weight_scale_inv": ".weight_scale",
+         },
+         orig_to_new_prefix={
+             "model.rotary_emb.": None,
+@@ -1247,6 +1295,7 @@
+             with self._mark_tower_model(vllm_config, {"image", "video"}):
+                 self.vision_encoder = MuseGlimmerVisionEncoder(
+                     config,
++                    quant_config=quant_config,
+                     prefix=maybe_prefix(prefix, "vision_encoder"),
+                 )
+                 self.vision_adapter = MuseGlimmerVisionAdapter(config)

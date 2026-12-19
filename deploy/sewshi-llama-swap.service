@@ -1,0 +1,29 @@
+# sewshi: llama-swap, the single front door for every model (rendered by `sewshi render`).
+#
+# Commands run through `sg docker` so the unit also works in a user manager that
+# started before the user joined the docker group; after a reboot it is a no-op.
+
+[Unit]
+Description=sewshi llama-swap model router (${LISTEN})
+Documentation=file://${REPO}/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=${ENV_FILE}
+# Docker is a system service; wait for it after boot.
+ExecStartPre=/usr/bin/sg docker -c 'until docker info >/dev/null 2>&1; do sleep 2; done'
+# Remove model containers a crash may have left behind.
+ExecStartPre=-/usr/bin/sg docker -c 'docker ps -aq --filter label=sewshi.managed=1 | xargs -r docker rm -f'
+# No -watch-config: a reload stops every model and races the old container.
+# `sewshi up` restarts this unit when the rendered config changes.
+ExecStart=/usr/bin/sg docker -c 'exec ${BIN} -config ${CONFIG} -listen ${LISTEN}'
+# llama-swap gives models only 30 s on shutdown; make sure no container outlives it.
+ExecStopPost=-/usr/bin/sg docker -c 'docker ps -aq --filter label=sewshi.managed=1 | xargs -r docker rm -f'
+Restart=always
+RestartSec=5
+TimeoutStartSec=infinity
+TimeoutStopSec=90
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,19 @@
+# sewshi: publish Open WebUI and llama-swap on the tailnet (rendered by `sewshi render`).
+# tailscaled keeps the serve config across reboots; this re-applies it at boot and on
+# every `sewshi up`, so the laptop always finds both. It retries until tailscaled is up.
+
+[Unit]
+Description=sewshi tailnet exposure (tailscale serve :443 and :8443)
+Documentation=file://${REPO}/README.md
+After=network-online.target sewshi-llama-swap.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=${REPO}/scripts/serve.sh
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

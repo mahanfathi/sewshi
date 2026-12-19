@@ -1,0 +1,42 @@
+# sewshi: Open WebUI (rendered by `sewshi render`; `sewshi up` passes --env-file for the secrets).
+name: sewshi
+
+services:
+  open-webui:
+    image: ${IMAGE}
+    container_name: sewshi-open-webui
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - open-webui:/app/backend/data
+    environment:
+      HOST: 127.0.0.1
+      PORT: "${PORT}"
+      WEBUI_URL: ${CHAT_URL}
+      # The tailnet URL, plus localhost for an SSH tunnel (socket.io rejects any other origin).
+      CORS_ALLOW_ORIGIN: ${CHAT_URL};http://localhost:${PORT};http://127.0.0.1:${PORT}
+      WEBUI_SECRET_KEY: $${WEBUI_SECRET_KEY:?run sewshi init}
+      # No login: only tailnet devices reach it. Needs a fresh data volume (no other accounts).
+      WEBUI_AUTH: "false"
+      WEBUI_SESSION_COOKIE_SECURE: "true"
+      WEBUI_AUTH_COOKIE_SECURE: "true"
+      # The rendered env is the source of truth; Admin UI changes do not persist.
+      ENABLE_PERSISTENT_CONFIG: "false"
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_OPENAI_API: "true"
+      OPENAI_API_BASE_URLS: ${API}
+      OPENAI_API_KEYS: $${SEWSHI_API_KEY:?run sewshi init}
+      DEFAULT_MODELS: ${DEFAULT}
+      # Background tasks use whatever model is loaded, so they never cause a swap.
+      TASK_MODEL_EXTERNAL: ${TASK_MODEL}
+      ENABLE_TITLE_GENERATION: "true"
+      ENABLE_TAGS_GENERATION: "false"
+      ENABLE_FOLLOW_UP_GENERATION: "false"
+      ENABLE_AUTOCOMPLETE_GENERATION: "false"
+      ENABLE_VERSION_UPDATE_CHECK: "false"
+      AIOHTTP_CLIENT_ASYNC_DNS_RESOLVER: "false"
+      UVICORN_WORKERS: "1"
+${RAG}
+volumes:
+  open-webui:
+    name: sewshi-open-webui

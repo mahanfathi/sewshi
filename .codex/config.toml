@@ -1,0 +1,2 @@
+# Leave room for the model notes and operating rules as the registry grows.
+project_doc_max_bytes = 65536
