@@ -15,7 +15,7 @@ import time
 import urllib.request
 
 from . import accept, api, chat, clients, doctor, render, webui
-from .registry import CONFIG, CURRENT, ENV_FILE, LEVELS, LOCAL_URL, load
+from .registry import CONFIG, CURRENT, ENV_FILE, LEVELS, LOCAL_URL, REPO, load
 from .system import (api_key, docker, http, meminfo, run, secrets, systemctl, tailnet_api_url, tailnet_hostname,
                      tailscale_status, username)
 
@@ -42,6 +42,16 @@ def cmd_init(args):
         print(f"Replaced SEWSHI_API_KEY in {ENV_FILE}. Run `sewshi up` to apply it (restarts llama-swap),")
         print("then update the key on your laptop and in your browser's saved password.")
         return
+
+    # Hooks belong to the clone, while the secrets file is shared across clones.
+    if not args.secrets_only:
+        if (REPO / ".git").exists():  # a file in a linked worktree
+            run(["scripts/install-hooks.sh"], cwd=REPO, capture=False)
+        else:
+            print("No Git checkout found. Skipping Gitleaks hook setup.")
+    if args.dev:
+        return
+
     if ENV_FILE.exists():
         print(f"{ENV_FILE} already exists; leaving it untouched.")
         return
@@ -440,8 +450,14 @@ def build_parser():
     p.set_defaults(func=cmd_download)
     sub.add_parser("doctor", help="check prerequisites and every pin").set_defaults(func=doctor.main)
     sub.add_parser("render", help="write and validate the generated configs").set_defaults(func=cmd_render)
-    p = sub.add_parser("init", help="create the secrets file (never overwrites it)")
-    p.add_argument("--rotate-key", action="store_true", help="replace only the API key")
+    p = sub.add_parser("init", help="enable Gitleaks in this clone and create missing server secrets",
+                       description="Install the Gitleaks pre-commit hook in Git checkouts and create the "
+                                   "server secrets file if missing. Existing secrets are preserved.")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--dev", action="store_true", help="set up the checkout without creating server secrets")
+    mode.add_argument("--secrets-only", action="store_true",
+                      help="create missing server secrets when hooks are managed separately")
+    mode.add_argument("--rotate-key", action="store_true", help="replace only the API key")
     p.set_defaults(func=cmd_init)
 
     # Testing.

@@ -1,7 +1,7 @@
 # Adding a model to sewshi
 
 Follow this checklist when adding a model, changing a version or tuning an existing
-alias. Run commands from the repo root after `uv sync --locked` and
+alias. Run commands from the repo root after `uv run --locked sewshi init --dev` and
 `source .venv/bin/activate`. Run live checks on a Spark set up with the
 [installation guide](../README.md). Switching models affects everyone using it.
 

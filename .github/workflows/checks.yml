@@ -18,17 +18,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Scan history for secrets
-        run: |
-          scripts/install-hooks.sh
-          .git/tools/gitleaks git --redact=100 --log-opts=--all .
-
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.13.1'
           enable-cache: false
 
-      - name: Test on Linux ARM64
+      - name: Set up the checkout and verify the pre-commit hook
         run: |
-          uv sync --locked
-          uv run --locked pytest -q -rs
+          uv run --locked sewshi init --dev
+          git hook run pre-commit
+
+      - name: Scan history for secrets
+        run: .git/tools/gitleaks git --redact=100 --log-opts=--all .
+
+      - name: Test on Linux ARM64
+        run: uv run --locked pytest -q -rs

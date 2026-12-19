@@ -13,8 +13,9 @@ Keep AGENTS.md and CLAUDE.md identical.
 
 ## Before committing or pushing
 
-- Enable the [Gitleaks pre-commit hook](docs/README.md#enable-the-pre-commit-hook)
-  in each clone. Resolve findings and scanner errors before committing.
+- Run the development setup below in each new clone. It enables the
+  [Gitleaks pre-commit hook](docs/README.md#enable-the-pre-commit-hook)
+  automatically. Resolve findings and scanner errors before committing.
 - Keep real credentials outside the checkout. Use environment variable names
   and synthetic examples. Omit private hostnames, addresses, personal paths
   and transcripts from public files.
@@ -48,7 +49,7 @@ Run commands from the checkout. The CLI loads config and deployment templates
 relative to the source tree.
 
 ```sh
-uv sync --locked
+uv run --locked sewshi init --dev
 uv run --locked pytest -q -rs
 uv run sewshi api coder -e off --only json
 ```

@@ -40,7 +40,7 @@ The tested target is **Linux ARM64 on NVIDIA GB10 with 128 GB unified memory**.
 The lockfile targets Python 3.12 on this platform. See the
 [tested versions](docs/validation.md#platform-2026-10-19).
 
-- Install Git, [uv](https://docs.astral.sh/uv/), `jq`, `iproute2` and `procps`.
+- Install Git, [uv](https://docs.astral.sh/uv/), `curl`, `jq`, `iproute2` and `procps`.
   Use a regular user with a working systemd user session and permission to enable lingering.
 - Set up Docker with the Compose plugin, Docker group access, `sg` and NVIDIA
   Container Toolkit with CDI. Stop other inference servers that compete for memory.
@@ -60,14 +60,18 @@ Run the commands below from the checkout on the Spark.
 ```sh
 git clone https://github.com/mahanfathi/sewshi.git
 cd sewshi
-uv sync --locked
-uv run sewshi init
+uv run --locked sewshi init
 uv run sewshi download
 uv run sewshi doctor
 ```
 
-`init` creates a private `~/.config/sewshi/sewshi.env` with an API key and
-a WebUI signing secret. To require the API key, set `require_api_key: true`
+`uv run --locked sewshi init` syncs the locked Python environment and
+automatically installs the [Gitleaks pre-commit hook](docs/README.md#enable-the-pre-commit-hook)
+for this clone. For development only, use `uv run --locked sewshi init --dev`.
+
+The standard `init` also creates a private `~/.config/sewshi/sewshi.env` with
+an API key and a WebUI signing secret if the file is missing.
+To require the API key, set `require_api_key: true`
 in [config/models.yaml](config/models.yaml) before starting. WebUI login
 remains disabled.
 

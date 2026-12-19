@@ -2,8 +2,13 @@
 # Install the same pinned Gitleaks for contributors and CI, outside the worktree.
 set -eu
 
-root=$(git rev-parse --show-toplevel)
-cd "$root"
+# A caller running inside another Git operation may have exported its own paths.
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
+CDPATH= cd "$(dirname "$0")/.."
+if [ ! -e .git ] || [ ! -x .githooks/pre-commit ]; then
+    echo "Run the installer from a sewshi checkout with an executable .githooks/pre-commit." >&2
+    exit 1
+fi
 common=$(git rev-parse --git-common-dir)
 hooks=$(git config --get core.hooksPath || true)
 if [ "$hooks" != .githooks ]; then
@@ -49,6 +54,7 @@ if [ ! -x "$tools/gitleaks" ] || [ "$("$tools/gitleaks" version)" != "$version" 
     mv "$tmp/gitleaks" "$tools/gitleaks"
 fi
 
-test -x .githooks/pre-commit
-git config --local core.hooksPath .githooks
+if [ "$hooks" != .githooks ]; then
+    git config --local core.hooksPath .githooks
+fi
 echo "Gitleaks $version enabled for staged changes in this clone."

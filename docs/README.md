@@ -12,13 +12,17 @@
 
 ## Enable the pre-commit hook
 
-Run this once in each new clone before making commits.
+The [server setup](../README.md#2-install-and-check) command
+`uv run --locked sewshi init` installs the hook automatically, even if your
+server secrets already exist. For development, the command below sets up
+the Python environment and the hook without creating server secrets.
 
 ```sh
-scripts/install-hooks.sh
-git hook run pre-commit
+uv run --locked sewshi init --dev
 ```
 
+Cloning alone leaves hooks inactive. Run `git hook run pre-commit` to check
+the installation. You can repeat setup to repair a missing scanner.
 The [installer](../scripts/install-hooks.sh) downloads the pinned Gitleaks
 release for Linux or macOS on ARM64 or x86-64, checks its SHA-256 and places
 it under Git's private tools directory. It sets `core.hooksPath` to
@@ -29,12 +33,14 @@ matches and blocks the commit on findings or scanner errors. Remove any
 secret, stage the corrected file and retry. For exposed credentials, follow
 [SECURITY.md](../SECURITY.md#if-a-key-is-exposed).
 
-**Manual setup.** If you already use Git hooks, the installer stops to
+**Manual setup.** If you already use other Git hooks, the installer stops to
 preserve them. Install [Gitleaks](https://github.com/gitleaks/gitleaks)
 on your `PATH` and have your existing pre-commit hook run
 `.githooks/pre-commit || exit 1` before it exits. If you use another
 platform with no existing hooks, install Gitleaks on `PATH` and run
-`git config --local core.hooksPath .githooks`.
+`git config --local core.hooksPath .githooks`. After arranging hooks manually,
+use `uv run --locked sewshi init --secrets-only` for server setup. API key
+rotation also leaves hooks alone.
 
 ## Develop without a Spark GPU
 
@@ -43,7 +49,7 @@ homes and mock services. They need no running inference server. From the
 checkout, install the locked environment and run the suite.
 
 ```sh
-uv sync --locked
+uv run --locked sewshi init --dev
 uv run --locked pytest -q -rs
 uv run sewshi api muse-15 -e low --only json
 uv run sewshi client-config codex --base-url http://127.0.0.1:9292/v1
