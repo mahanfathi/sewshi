@@ -27,6 +27,9 @@ restrictions in place.
 
 ## Secrets and data
 
+- [Enable the Gitleaks pre-commit hook](docs/README.md#enable-the-pre-commit-hook)
+  in every clone and review staged changes yourself. The hook checks staged
+  additions and CI scans committed history.
 - `uv run sewshi init` creates `~/.config/sewshi/sewshi.env` with mode `0600`.
   Transfer only the API key to authorized clients using a secure channel.
   Keep the WebUI signing secret on the server.

@@ -10,6 +10,32 @@
 | Compare load times, memory, throughput and correctness | [Validation log](validation.md) |
 | Understand experiments and decisions over time | [Research notebook](research-2026-10-19.md) |
 
+## Enable the pre-commit hook
+
+Run this once in each new clone before making commits.
+
+```sh
+scripts/install-hooks.sh
+git hook run pre-commit
+```
+
+The [installer](../scripts/install-hooks.sh) downloads the pinned Gitleaks
+release for Linux or macOS on ARM64 or x86-64, checks its SHA-256 and places
+it under Git's private tools directory. It sets `core.hooksPath` to
+`.githooks` for this clone only. Commits need no network access.
+
+The [hook](../.githooks/pre-commit) scans staged changes. It redacts
+matches and blocks the commit on findings or scanner errors. Remove any
+secret, stage the corrected file and retry. For exposed credentials, follow
+[SECURITY.md](../SECURITY.md#if-a-key-is-exposed).
+
+**Manual setup.** If you already use Git hooks, the installer stops to
+preserve them. Install [Gitleaks](https://github.com/gitleaks/gitleaks)
+on your `PATH` and have your existing pre-commit hook run
+`.githooks/pre-commit || exit 1` before it exits. If you use another
+platform with no existing hooks, install Gitleaks on `PATH` and run
+`git config --local core.hooksPath .githooks`.
+
 ## Develop without a Spark GPU
 
 Use a Linux ARM64 machine. The tests use synthetic hostnames, temporary
@@ -29,8 +55,8 @@ absent. Install bash, zsh and opencode to exercise their integrations. The
 shell tests use pseudo-terminals and the opencode tests use a loopback server.
 
 The [checks workflow](../.github/workflows/checks.yml) runs the test suite
-and Gitleaks on ARM64. For a local scan with Gitleaks installed, run
-`gitleaks git --redact=100 --log-opts=--all .` on a public clone. Review
+and scans Git history on ARM64. To repeat the scan after installing the hook,
+run `.git/tools/gitleaks git --redact=100 --log-opts=--all .` in the main checkout. Review
 untracked files separately before staging. Keep real hostnames and credentials
 out of examples and test fixtures.
 
