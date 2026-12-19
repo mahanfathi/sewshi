@@ -1,17 +1,34 @@
 # Working on sewshi
 
+> [!CAUTION]
+> **This repository is public. Never stage, commit or push secrets.**
+> Keep API keys, tokens, passwords, private keys and real `.env` files out of
+> every branch and commit, including examples, test fixtures and Git history.
+> Never paste secrets into issues, pull requests, logs or screenshots.
+
 sewshi is a Python CLI for running open-weight models on one 128 GB DGX Spark.
 Read [README.md](README.md) for setup, [docs/README.md](docs/README.md) for
 the code map and [docs/operations.md](docs/operations.md) for service changes.
-Keep this file and CLAUDE.md identical.
+Keep AGENTS.md and CLAUDE.md identical.
+
+## Before committing or pushing
+
+- Keep real credentials outside the checkout. Use environment variable names
+  and synthetic examples. Omit private hostnames, addresses, personal paths
+  and transcripts from public files.
+- Never print or copy secrets. Avoid environment dumps, unfiltered Docker
+  inspection, expanded Compose configurations and service environments.
+- Review the staged changes before committing and every outgoing commit
+  before pushing. A clean final diff can hide secrets in earlier commits.
+- **If you find a possible secret, stop the commit or push.** Report its
+  location privately without quoting the value. Remove it from all outgoing
+  commits. If it was exposed, follow [SECURITY.md](SECURITY.md) to revoke
+  or rotate it.
 
 ## Working rules
 
 - Treat the checkout as a potentially live deployment. Inspect `git status` first
   and preserve unrelated changes. Commit or publish only on request.
-- Never print, copy or commit secrets. Avoid environment dumps, unfiltered
-  Docker inspection, expanded Compose configurations and service environments.
-  Keep hostnames, personal paths, tailnet details and transcripts out of Git.
 - Do not use sudo. Leave privileged host changes to the operator. The optional
   [setup script](scripts/root-setup.sh) changes earlyoom and swappiness.
 - Leave Wi-Fi and NetworkManager running. Never run `tailscale up`, `down`,
