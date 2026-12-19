@@ -2,17 +2,4 @@
 # Git supplies the index for this commit, including for partial commits.
 set -eu
 
-common=$(git rev-parse --git-common-dir)
-scanner="$common/tools/gitleaks"
-if [ ! -x "$scanner" ]; then
-    if ! command -v gitleaks >/dev/null 2>&1; then
-        echo "Commit blocked. Run scripts/install-hooks.sh to install Gitleaks." >&2
-        exit 1
-    fi
-    scanner=gitleaks
-fi
-
-if ! "$scanner" git --pre-commit --staged --redact=100 --verbose --no-banner --log-level warn; then
-    echo "Commit blocked. Resolve the Gitleaks findings or scan error and retry." >&2
-    exit 1
-fi
+exec .githooks/run-gitleaks --pre-commit --staged --verbose

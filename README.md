@@ -66,7 +66,7 @@ uv run sewshi doctor
 ```
 
 `uv run --locked sewshi init` syncs the locked Python environment and
-automatically installs the [Gitleaks pre-commit hook](docs/README.md#enable-the-pre-commit-hook)
+automatically installs the [Gitleaks pre-commit and pre-push hooks](docs/README.md#gitleaks-hooks)
 for this clone. For development only, use `uv run --locked sewshi init --dev`.
 
 The standard `init` also creates a private `~/.config/sewshi/sewshi.env` with

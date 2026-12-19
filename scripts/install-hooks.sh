@@ -5,10 +5,16 @@ set -eu
 # A caller running inside another Git operation may have exported its own paths.
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
 CDPATH= cd "$(dirname "$0")/.."
-if [ ! -e .git ] || [ ! -x .githooks/pre-commit ]; then
-    echo "Run the installer from a sewshi checkout with an executable .githooks/pre-commit." >&2
+if [ ! -e .git ]; then
+    echo "Run the installer from a sewshi Git checkout." >&2
     exit 1
 fi
+for script in .githooks/pre-commit .githooks/pre-push .githooks/run-gitleaks; do
+    if [ ! -f "$script" ] || [ ! -x "$script" ]; then
+        echo "Cannot enable Gitleaks. Restore the executable $script and retry." >&2
+        exit 1
+    fi
+done
 common=$(git rev-parse --git-common-dir)
 hooks=$(git config --get core.hooksPath || true)
 if [ "$hooks" != .githooks ]; then
@@ -57,4 +63,4 @@ fi
 if [ "$hooks" != .githooks ]; then
     git config --local core.hooksPath .githooks
 fi
-echo "Gitleaks $version enabled for staged changes in this clone."
+echo "Gitleaks $version enabled for staged changes and outgoing commits in this clone."

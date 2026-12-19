@@ -1,0 +1,25 @@
+#!/bin/sh
+# Shared by both hooks and the full-history CI check.
+set -eu
+
+common=$(git rev-parse --git-common-dir)
+scanner="$common/tools/gitleaks"
+if [ ! -x "$scanner" ]; then
+    if ! command -v gitleaks >/dev/null 2>&1; then
+        echo "Gitleaks is missing. Run uv run --locked sewshi init --dev." >&2
+        exit 1
+    fi
+    scanner=gitleaks
+fi
+
+# Gitleaks 8.30.1 can log a Git error, scan zero commits and still return 0.
+# At error level a successful scan is silent. Treat diagnostics as a failure too.
+status=0
+report=$("$scanner" git --redact=100 --no-banner --no-color --log-level error "$@" 2>&1) || status=$?
+if [ "$status" -ne 0 ] || [ -n "$report" ]; then
+    if [ -n "$report" ]; then
+        printf '%s\n' "$report" >&2
+    fi
+    echo "Gitleaks check failed. Resolve findings or scan errors before retrying." >&2
+    exit 1
+fi

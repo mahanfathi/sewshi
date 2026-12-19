@@ -25,8 +25,7 @@ def git(tmp_path):
     run("init", "-q")
     run("config", "user.name", "Hook test")
     run("config", "user.email", "test@example.com")
-    (tmp_path / ".githooks").mkdir()
-    shutil.copy(REPO / ".githooks/pre-commit", tmp_path / ".githooks")
+    shutil.copytree(REPO / ".githooks", tmp_path / ".githooks")
     run("config", "core.hooksPath", ".githooks")
     return run
 
@@ -61,11 +60,12 @@ def test_hook_checks_only_the_index_and_redacts_findings(tmp_path, git, location
     assert git("rev-parse", "HEAD").stdout == head
 
 
-@pytest.mark.parametrize("failure", ["missing", "error"])
+@pytest.mark.parametrize("failure", ["missing", "error", "logged-error"])
 def test_scanner_failure_blocks_the_commit(tmp_path, git, failure):
-    if failure == "error":
+    if failure != "missing":
         scanner = tmp_path / "bin/gitleaks"
-        scanner.write_text("#!/bin/sh\nexit 2\n")
+        command = "exit 2" if failure == "error" else "echo 'ERR git diff failed' >&2"
+        scanner.write_text(f"#!/bin/sh\n{command}\n")
         scanner.chmod(0o700)
     (tmp_path / "settings.txt").write_text("clean\n")
     git("add", "settings.txt")

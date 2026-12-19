@@ -14,8 +14,8 @@ Keep AGENTS.md and CLAUDE.md identical.
 ## Before committing or pushing
 
 - Run the development setup below in each new clone. It enables the
-  [Gitleaks pre-commit hook](docs/README.md#enable-the-pre-commit-hook)
-  automatically. Resolve findings and scanner errors before committing.
+  [Gitleaks pre-commit and pre-push hooks](docs/README.md#gitleaks-hooks)
+  automatically. Resolve findings and scanner errors before committing or pushing.
 - Keep real credentials outside the checkout. Use environment variable names
   and synthetic examples. Omit private hostnames, addresses, personal paths
   and transcripts from public files.

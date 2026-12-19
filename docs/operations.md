@@ -47,7 +47,7 @@ a model can load it again. Use `down` for a maintenance window.
 [Back up your data](#stop-back-up-and-restore) before changing Open WebUI
 versions. Record the current commit with `git rev-parse HEAD` and save local
 registry edits. After updating the checkout to your chosen revision, sync
-dependencies, refresh the pre-commit hook and fetch the default chat model
+dependencies, refresh the Git hooks and fetch the default chat model
 and embeddings. The `--dev` setup leaves server secrets untouched.
 
 ```sh

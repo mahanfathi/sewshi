@@ -48,7 +48,7 @@ def cmd_init(args):
         if (REPO / ".git").exists():  # a file in a linked worktree
             run(["scripts/install-hooks.sh"], cwd=REPO, capture=False)
         else:
-            print("No Git checkout found. Skipping Gitleaks hook setup.")
+            print("No Git checkout found. Skipping Gitleaks hooks.")
     if args.dev:
         return
 
@@ -451,7 +451,7 @@ def build_parser():
     sub.add_parser("doctor", help="check prerequisites and every pin").set_defaults(func=doctor.main)
     sub.add_parser("render", help="write and validate the generated configs").set_defaults(func=cmd_render)
     p = sub.add_parser("init", help="enable Gitleaks in this clone and create missing server secrets",
-                       description="Install the Gitleaks pre-commit hook in Git checkouts and create the "
+                       description="Install the Gitleaks pre-commit and pre-push hooks in Git checkouts and create the "
                                    "server secrets file if missing. Existing secrets are preserved.")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--dev", action="store_true", help="set up the checkout without creating server secrets")

@@ -72,10 +72,9 @@ def test_init_installs_hooks_in_the_checkout_even_with_existing_secrets(checkout
 
 
 def test_init_preserves_custom_hooks_and_supports_separate_setup(checkout, monkeypatch):
-    for directory in ("scripts", ".githooks"):
-        (checkout / directory).mkdir()
-    for name in ("scripts/install-hooks.sh", ".githooks/pre-commit"):
-        shutil.copy(REPO / name, checkout / name)
+    (checkout / "scripts").mkdir()
+    shutil.copy(REPO / "scripts/install-hooks.sh", checkout / "scripts")
+    shutil.copytree(REPO / ".githooks", checkout / ".githooks")
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     subprocess.run(["git", "init", "-q"], cwd=checkout, check=True)
     config = ["git", "config", "--local", "core.hooksPath"]
